@@ -45,3 +45,24 @@ interface MessageDao {
     @Query("DELETE FROM messages WHERE id = :id")
     suspend fun delete(id: String)
 }
+
+@Dao
+interface AgentDao {
+    @Query("SELECT * FROM agents ORDER BY isBuiltIn DESC, name ASC")
+    fun observeAgents(): Flow<List<AgentEntity>>
+
+    @Query("SELECT * FROM agents ORDER BY isBuiltIn DESC, name ASC")
+    suspend fun getAll(): List<AgentEntity>
+
+    @Query("SELECT * FROM agents WHERE id = :id LIMIT 1")
+    suspend fun getAgent(id: String): AgentEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(agent: AgentEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(agents: List<AgentEntity>)
+
+    @Query("DELETE FROM agents WHERE id = :id")
+    suspend fun delete(id: String)
+}

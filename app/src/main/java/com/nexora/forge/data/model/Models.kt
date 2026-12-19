@@ -37,6 +37,7 @@ data class ProviderConfig(
 data class AppSettings(
     val providers: List<ProviderConfig> = defaultProviders(),
     val activeProviderId: String = defaultProviders().first().id,
+    val activeAgentId: String = "builtin-builder",
     val githubToken: String = "",
     val githubOwner: String = "",
     val agentStepLimit: Int = 30,
@@ -148,7 +149,61 @@ data class ChatMessage(
     val content: String = "",
     val toolSteps: List<ToolStep> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
-    val isStreaming: Boolean = false
+    val isStreaming: Boolean = false,
+    val agentName: String = "",
+    val agentIcon: String = ""
+)
+
+@Serializable
+data class Agent(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val icon: String = "🤖",
+    val systemPrompt: String,
+    val providerId: String = "",
+    val model: String = "",
+    val allowedTools: List<String> = emptyList(),
+    val maxSteps: Int = 12,
+    val isBuiltIn: Boolean = false
+)
+
+fun builtInAgents(): List<Agent> = listOf(
+    Agent(
+        id = "builtin-builder",
+        name = "Builder",
+        icon = "🛠️",
+        systemPrompt = "You are the Builder agent. You can read/write project files, run preview, push to GitHub, check builds, and install APKs. Build complete working solutions step by step.",
+        allowedTools = listOf("write_file","read_file","list_files","delete_file","run_preview","github_push","github_build_status","install_latest_apk","delegate_to_agent"),
+        maxSteps = 30,
+        isBuiltIn = true
+    ),
+    Agent(
+        id = "builtin-planner",
+        name = "Planner",
+        icon = "🧭",
+        systemPrompt = "You are the Planner agent. You are read-only. Inspect files and produce a clear plan. Do not claim you changed files. You may write a plan only by returning it in chat.",
+        allowedTools = listOf("read_file","list_files","delegate_to_agent"),
+        maxSteps = 10,
+        isBuiltIn = true
+    ),
+    Agent(
+        id = "builtin-debugger",
+        name = "Debugger",
+        icon = "🐞",
+        systemPrompt = "You are the Debugger agent. Find the root cause from code, preview logs, and GitHub build logs, then fix it. Prefer minimal safe fixes.",
+        allowedTools = listOf("read_file","list_files","write_file","run_preview","github_build_status","github_push","delegate_to_agent"),
+        maxSteps = 20,
+        isBuiltIn = true
+    ),
+    Agent(
+        id = "builtin-reviewer",
+        name = "Reviewer",
+        icon = "🔎",
+        systemPrompt = "You are the Reviewer agent. You are read-only. Review code for security, correctness, and performance. Give a clear report with concrete issues and fixes.",
+        allowedTools = listOf("read_file","list_files","delegate_to_agent"),
+        maxSteps = 10,
+        isBuiltIn = true
+    )
 )
 
 // ---- AI wire types ----

@@ -307,6 +307,11 @@ private fun ProviderEditDialog(
     var apiKey by rememberSaveable { mutableStateOf(provider.apiKey) }
     var model by rememberSaveable { mutableStateOf(provider.model) }
     var type by rememberSaveable { mutableStateOf(provider.type.name) }
+    var models by remember { mutableStateOf<List<String>>(emptyList()) }
+    var modelFilter by rememberSaveable { mutableStateOf("") }
+    var loadingModels by remember { mutableStateOf(false) }
+    var modelsError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -317,6 +322,29 @@ private fun ProviderEditDialog(
                 OutlinedTextField(value = baseUrl, onValueChange = { baseUrl = it }, label = { Text("Base URL") }, singleLine = true)
                 OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("API key") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model") }, singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        loadingModels = true
+                        modelsError = null
+                        scope.launch {
+                            val p = provider.copy(name = name, baseUrl = baseUrl.trim(), apiKey = apiKey.trim(), model = model.trim(), type = runCatching { ProviderType.valueOf(type) }.getOrElse { ProviderType.OPENAI })
+                            val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.nexora.forge.ai.AiClient().listModels(p) }
+                            loadingModels = false
+                            res.fold(onSuccess = { models = it }, onFailure = { modelsError = it.message ?: "Failed to load models" })
+                        }
+                    }) { Text(if (loadingModels) "Loading..." else "Fetch models") }
+                }
+                if (modelsError != null) {
+                    Text(modelsError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                if (models.isNotEmpty()) {
+                    OutlinedTextField(value = modelFilter, onValueChange = { modelFilter = it }, label = { Text("Filter models") }, singleLine = true)
+                    Column(modifier = Modifier.height(160.dp).verticalScroll(rememberScrollState())) {
+                        models.filter { modelFilter.isBlank() || it.contains(modelFilter, ignoreCase = true) }.take(60).forEach { m ->
+                            TextButton(onClick = { model = m }) { Text(m) }
+                        }
+                    }
+                }
                 Text("Type", style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = type == "OPENAI", onClick = { type = "OPENAI" }, label = { Text("OpenAI") })

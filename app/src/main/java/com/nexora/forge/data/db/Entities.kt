@@ -21,5 +21,21 @@ data class MessageEntity(
     val role: String,
     val content: String,
     val toolStepsJson: String,
-    val createdAt: Long
+    val createdAt: Long,
+    val agentName: String = "",
+    val agentIcon: String = ""
+)
+
+@Entity(tableName = "agents")
+data class AgentEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val icon: String,
+    val systemPrompt: String,
+    val providerId: String,
+    val model: String,
+    val allowedToolsJson: String,
+    val maxSteps: Int,
+    val isBuiltIn: Boolean,
+    val updatedAt: Long
 )

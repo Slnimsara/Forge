@@ -20,11 +20,13 @@ import com.nexora.forge.ui.screens.files.FilesScreen
 import com.nexora.forge.ui.screens.home.HomeScreen
 import com.nexora.forge.ui.screens.preview.PreviewScreen
 import com.nexora.forge.ui.screens.settings.SettingsScreen
+import com.nexora.forge.ui.screens.settings.AgentsScreen
 import com.nexora.forge.util.DeviceTier
 
 object Routes {
     const val HOME = "home"
     const val SETTINGS = "settings"
+    const val AGENTS = "agents"
     const val BUILDER = "builder/{projectId}"
     const val FILES = "files/{projectId}"
     const val PREVIEW = "preview/{projectId}"
@@ -64,6 +66,7 @@ fun ForgeNav(
                     fullAnimations = fullAnimations,
                     onOpenProject = { id -> navController.navigate(Routes.builder(id)) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                    onOpenAgents = { navController.navigate(Routes.AGENTS) },
                     onHaptic = onHaptic
                 )
             }
@@ -72,6 +75,12 @@ fun ForgeNav(
                     app = app,
                     onBack = { navController.popBackStack() },
                     onHaptic = onHaptic
+                )
+            }
+            composable(Routes.AGENTS) {
+                AgentsScreen(
+                    app = app,
+                    onBack = { navController.popBackStack() }
                 )
             }
             composable(

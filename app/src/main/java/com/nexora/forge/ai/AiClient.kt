@@ -13,6 +13,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -36,10 +37,13 @@ data class ToolCall(
     val argumentsJson: String
 )
 
+data class AiUsage(val promptTokens: Int = 0, val completionTokens: Int = 0, val totalTokens: Int = 0)
+
 data class AiResult(
     val text: String,
     val toolCalls: List<ToolCall>,
-    val finishReason: String? = null
+    val finishReason: String? = null,
+    val usage: AiUsage? = null
 )
 
 class AiClient {
@@ -68,6 +72,29 @@ class AiClient {
             ).getOrThrow()
             val text = result.text.trim().ifBlank { "(connected, empty response)" }
             "Connected. Model replied: ${text.take(80)}"
+        }
+    }
+
+    fun listModels(provider: ProviderConfig): Result<List<String>> = runCatching {
+        val url = when (provider.type) {
+            ProviderType.OPENAI -> provider.baseUrl.trimEnd('/') + "/models"
+            ProviderType.ANTHROPIC -> provider.baseUrl.trimEnd('/') + "/v1/models"
+        }
+        val reqBuilder = Request.Builder().url(url).get()
+        when (provider.type) {
+            ProviderType.OPENAI -> reqBuilder.addHeader("Authorization", "Bearer ${provider.apiKey}")
+            ProviderType.ANTHROPIC -> reqBuilder.addHeader("x-api-key", provider.apiKey).addHeader("anthropic-version", "2023-06-01")
+        }
+        client.newCall(reqBuilder.build()).execute().use { response ->
+            val body = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IOException(parseApiError(body, response.code))
+            val root = json.parseToJsonElement(body).jsonObject
+            val data = root["data"] as? JsonArray
+            val ids = data?.mapNotNull { el ->
+                runCatching { el.jsonObject["id"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+            }?.filter { it.isNotBlank() }?.distinct()?.sorted() ?: emptyList()
+            if (ids.isEmpty()) throw IOException("No models found in response")
+            ids
         }
     }
 
@@ -144,7 +171,16 @@ class AiClient {
                 } ?: emptyList()
                 val content = msg?.content.orEmpty()
                 if (content.isNotEmpty()) onTextDelta(content)
-                AiResult(content, toolCalls, choice.finishReason)
+                val usage = runCatching {
+                    val root = json.parseToJsonElement(text).jsonObject
+                    val u = root["usage"]?.jsonObject
+                    if (u != null) AiUsage(
+                        promptTokens = (u["prompt_tokens"]?.jsonPrimitive?.contentOrNull ?: "0").toIntOrNull() ?: 0,
+                        completionTokens = (u["completion_tokens"]?.jsonPrimitive?.contentOrNull ?: "0").toIntOrNull() ?: 0,
+                        totalTokens = (u["total_tokens"]?.jsonPrimitive?.contentOrNull ?: "0").toIntOrNull() ?: 0
+                    ) else null
+                }.getOrNull()
+                AiResult(content, toolCalls, choice.finishReason, usage)
             }
         }
     }

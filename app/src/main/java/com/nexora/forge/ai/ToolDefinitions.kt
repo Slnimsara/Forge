@@ -200,10 +200,37 @@ object ToolDefinitions {
                 put("type", "object")
                 putJsonObject("properties") {}
             }
+        ),
+        ToolSpec(
+            name = "delegate_to_agent",
+            description = "Delegate a focused task to another named agent and wait for the result. Use when another specialist agent is better suited.",
+            parameters = buildJsonObject {
+                put("type", "object")
+                putJsonObject("properties") {
+                    putJsonObject("agentName") {
+                        put("type", "string")
+                        put("description", "Name of the agent to delegate to (Builder, Planner, Debugger, Reviewer, or a custom agent name)")
+                    }
+                    putJsonObject("task") {
+                        put("type", "string")
+                        put("description", "The task for the other agent to perform")
+                    }
+                }
+                putJsonArray("required") {
+                    add(JsonPrimitive("agentName"))
+                    add(JsonPrimitive("task"))
+                }
+            }
         )
     )
 
-    fun openAiTools(): List<OpenAiTool> = all.map { spec ->
+    fun specsFor(allowed: List<String>?): List<ToolSpec> {
+        if (allowed.isNullOrEmpty()) return all
+        val set = allowed.toSet()
+        return all.filter { it.name in set }
+    }
+
+    fun openAiTools(allowed: List<String>? = null): List<OpenAiTool> = specsFor(allowed).map { spec ->
         OpenAiTool(
             function = OpenAiFunctionDef(
                 name = spec.name,
@@ -213,7 +240,7 @@ object ToolDefinitions {
         )
     }
 
-    fun anthropicTools(): List<AnthropicTool> = all.map { spec ->
+    fun anthropicTools(allowed: List<String>? = null): List<AnthropicTool> = specsFor(allowed).map { spec ->
         AnthropicTool(
             name = spec.name,
             description = spec.description,

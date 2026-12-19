@@ -111,11 +111,13 @@ fun ChatScreen(
             projectId,
             app.projectRepository,
             app.chatRepository,
-            app.settingsRepository
+            app.settingsRepository,
+            app.agentRepository
         )
     )
     val project by vm.project.collectAsStateWithLifecycle()
     val messages by vm.messages.collectAsStateWithLifecycle()
+    val agents by vm.agents.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val view = LocalView.current
 
@@ -128,8 +130,10 @@ fun ChatScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var showModelPicker by remember { mutableStateOf(false) }
+    var showAgentPicker by remember { mutableStateOf(false) }
 
     val activeProvider = settings.providers.firstOrNull { it.id == settings.activeProviderId } ?: settings.providers.firstOrNull()
+    val activeAgent = agents.firstOrNull { it.id == settings.activeAgentId } ?: agents.firstOrNull()
 
     LaunchedEffect(messages.size, ui.streamingText) {
         if (messages.isNotEmpty()) {
@@ -245,6 +249,13 @@ fun ChatScreen(
                 }
             }
 
+            Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                AssistChip(
+                    onClick = { showAgentPicker = true },
+                    label = { Text("${activeAgent?.icon ?: "🤖"} ${activeAgent?.name ?: "Agent"}") }
+                )
+            }
+
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 state = listState,
@@ -266,6 +277,14 @@ fun ChatScreen(
                 }
             }
 
+            if (ui.lastUsage.isNotBlank() && !ui.isRunning) {
+                Text(
+                    text = ui.lastUsage,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+                )
+            }
             if (ui.error != null) {
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
@@ -312,9 +331,9 @@ fun ChatScreen(
                     FilledIconButton(
                         onClick = {
                             val text = input.trim()
-                            if (text.isNotBlank() && activeProvider != null) {
+                            if (text.isNotBlank() && activeProvider != null && activeAgent != null) {
                                 view.hapticConfirm()
-                                vm.sendMessage(text, activeProvider, settings.agentStepLimit)
+                                vm.sendMessage(text, activeProvider, settings.agentStepLimit, activeAgent)
                                 input = ""
                             }
                         }
@@ -373,9 +392,38 @@ fun ChatScreen(
                     }
                 }
             },
-            confirmButton = {
-                TextButton(onClick = { showModelPicker = false }) { Text("Close") }
-            }
+            confirmButton = { TextButton(onClick = { showModelPicker = false }) { Text("Close") } }
+        )
+    }
+
+    if (showAgentPicker) {
+        AlertDialog(
+            onDismissRequest = { showAgentPicker = false },
+            title = { Text("Switch agent") },
+            text = {
+                Column {
+                    agents.forEach { a ->
+                        val selected = a.id == settings.activeAgentId
+                        Surface(
+                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable {
+                                scope.launch { app.settingsRepository.updateSettings { s -> s.copy(activeAgentId = a.id) } }
+                                showAgentPicker = false
+                            }
+                        ) {
+                            Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(a.icon, modifier = Modifier.padding(end = 10.dp))
+                                Column {
+                                    Text(a.name, style = MaterialTheme.typography.bodyLarge)
+                                    Text(if (a.model.isNotBlank()) a.model else "Uses active provider model", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAgentPicker = false }) { Text("Close") } }
         )
     }
 }
@@ -412,6 +460,14 @@ private fun MessageBubble(message: ChatMessage, fullAnimations: Boolean) {
     }
 
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = align) {
+        if (!isUser && (message.agentName.isNotBlank() || message.agentIcon.isNotBlank())) {
+            Text(
+                text = "${message.agentIcon.ifBlank { "🤖" }} ${message.agentName.ifBlank { "Agent" }}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 4.dp, start = 4.dp)
+            )
+        }
         if (message.content.isNotBlank()) {
             Surface(
                 color = bubbleColor,

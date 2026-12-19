@@ -18,16 +18,31 @@ class ToolExecutor(
     private val onPreviewRequested: suspend () -> String,
     private val onInstallApkRequested: suspend (owner: String, repo: String, token: String) -> String,
     private val onConfirmDestructive: suspend (action: String, detail: String) -> Boolean,
-    private val onConfirmPhoneControl: suspend () -> Boolean
+    private val onConfirmPhoneControl: suspend () -> Boolean,
+    private val allowedTools: Set<String>? = null,
+    private val delegateHandler: (suspend (agentName: String, task: String) -> String)? = null
 ) {
     private var phoneSessionStarted = false
     private var phoneControlConfirmedThisSession = false
+
+    private val writeTools = setOf("write_file", "delete_file", "github_push")
+    private val phoneTools = setOf("phone_open_app","phone_tap","phone_tap_text","phone_type","phone_scroll","phone_back","phone_home","phone_read_screen")
 
     suspend fun execute(
         project: Project,
         toolName: String,
         args: Map<String, String>
     ): String = withContext(Dispatchers.IO) {
+        if (allowedTools != null && toolName !in allowedTools) {
+            return@withContext "Tool not allowed for this agent: $toolName"
+        }
+        // Hard safety: read-only enforcement based on agent policy (no write/phone)
+        if (allowedTools != null) {
+            val readOnly = allowedTools.none { it in writeTools || it in phoneTools || it == "install_latest_apk" }
+            if (readOnly && (toolName in writeTools || toolName in phoneTools || toolName == "install_latest_apk")) {
+                return@withContext "Blocked: read-only agent cannot use $toolName"
+            }
+        }
         when (toolName) {
             "write_file" -> writeFile(project, args["path"].orEmpty(), args["content"] ?: "")
             "read_file" -> readFile(project, args["path"].orEmpty())
@@ -49,6 +64,13 @@ class ToolExecutor(
             "phone_back" -> phoneAction { phoneController.back() }
             "phone_home" -> phoneAction { phoneController.home() }
             "phone_read_screen" -> phoneAction { phoneController.readScreen() }
+            "delegate_to_agent" -> {
+                val name = args["agentName"].orEmpty().trim()
+                val task = args["task"].orEmpty().trim()
+                if (name.isBlank() || task.isBlank()) return@withContext "agentName and task are required."
+                val handler = delegateHandler ?: return@withContext "Delegation is not available."
+                handler(name, task)
+            }
             else -> "Unknown tool: $toolName"
         }
     }

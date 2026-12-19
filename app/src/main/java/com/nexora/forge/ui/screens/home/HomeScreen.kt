@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SmartToy
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -76,6 +77,7 @@ fun HomeScreen(
     fullAnimations: Boolean,
     onOpenProject: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenAgents: () -> Unit,
     onHaptic: (View) -> Unit
 ) {
     val vm: HomeViewModel = viewModel(factory = HomeViewModel.factory(app.projectRepository))
@@ -102,6 +104,9 @@ fun HomeScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenAgents) {
+                        Icon(Icons.Rounded.Groups, contentDescription = "Agents")
+                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Rounded.Settings, contentDescription = "Settings")
                     }

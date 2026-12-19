@@ -40,7 +40,9 @@ private fun MessageEntity.toModel(json: Json): ChatMessage = ChatMessage(
     content = content,
     toolSteps = runCatching { json.decodeFromString<List<ToolStep>>(toolStepsJson) }.getOrElse { emptyList() },
     createdAt = createdAt,
-    isStreaming = false
+    isStreaming = false,
+    agentName = agentName,
+    agentIcon = agentIcon
 )
 
 private fun ChatMessage.toEntity(json: Json): MessageEntity = MessageEntity(
@@ -49,5 +51,7 @@ private fun ChatMessage.toEntity(json: Json): MessageEntity = MessageEntity(
     role = role.name,
     content = content,
     toolStepsJson = json.encodeToString(toolSteps),
-    createdAt = createdAt
+    createdAt = createdAt,
+    agentName = agentName,
+    agentIcon = agentIcon
 )
