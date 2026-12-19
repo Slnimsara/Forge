@@ -34,13 +34,18 @@ class SettingsRepository(private val context: Context) {
     }
 
     private val securePrefs by lazy {
-        EncryptedSharedPreferences.create(
-            context,
-            "forge_secure_prefs",
-            masterKey,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
+        try {
+            EncryptedSharedPreferences.create(
+                context,
+                "forge_secure_prefs",
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        } catch (_: Exception) {
+            // Fallback to regular prefs if encrypted prefs are unavailable on this device.
+            context.getSharedPreferences("forge_secure_prefs_fallback", Context.MODE_PRIVATE)
+        }
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
