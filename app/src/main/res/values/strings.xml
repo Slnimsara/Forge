@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Forge</string>
+    <string name="accessibility_service_label">Forge phone control</string>
+    <string name="accessibility_service_description">Forge uses this service to tap, type, scroll, and read the screen when you ask the AI to control your phone. Forge only acts when you start a phone-control action and you can stop it at any time.</string>
+</resources>
