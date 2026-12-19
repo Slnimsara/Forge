@@ -154,12 +154,12 @@ class ProjectRepository(
     companion object {
         fun sanitizeName(name: String): String {
             val cleaned = name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
-            return cleaned.ifBlank("forge-project")
+            return cleaned.ifBlank { "forge-project" }
         }
 
         fun sanitizePackage(name: String): String {
             val cleaned = name.lowercase().replace(Regex("[^a-z0-9]+"), "")
-            return cleaned.ifBlank("forgeapp")
+            return cleaned.ifBlank { "forgeapp" }
         }
 
         fun projectWorkflowYaml(): String = """
